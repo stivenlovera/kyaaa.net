@@ -61,6 +61,16 @@ export const repositoryPlatform = {
         return rows.map((row) => ({ ...row, poster: packMediaUrl(row.poster)! }))
     },
 
+    // Keys (en el bucket static) de los pósters activos del pack con esos ids, en el orden de `sort`.
+    // Los ids que no son del pack o están inactivos se ignoran.
+    findActivePosterKeys: async (pack_id: number, pack_platform_ids: number[]): Promise<{ pack_platform_id: number, poster: string }[]> => {
+        return await prisma.pack_platform.findMany({
+            where: { pack_id, pack_platform_id: { in: pack_platform_ids }, state: 1, platform: { state: 1 } },
+            orderBy: [{ sort: 'asc' }, { pack_platform_id: 'asc' }],
+            select: { pack_platform_id: true, poster: true },
+        })
+    },
+
     // Póster por id (con la key guardada en BD), para editarlo o borrarlo.
     findPosterById: async (pack_platform_id: number): Promise<{ pack_id: number, platform_id: number, poster: string } | null> => {
         return await prisma.pack_platform.findUnique({

@@ -14,6 +14,7 @@ import {
     FaHeadset,
     FaChartLine,
     FaBitcoin,
+    FaDiscord,
 } from 'react-icons/fa6'
 import { AdminBreadcrumb } from './_components/breadcrumb'
 
@@ -31,6 +32,7 @@ const sections = [
     { href: '/admin/ticket', label: 'Tickets', icon: FaHeadset },
     { href: '/admin/sales', label: 'Ventas', icon: FaChartLine },
     { href: '/admin/crypto', label: 'Pagos cripto', icon: FaBitcoin },
+    { href: '/admin/discord', label: 'Discord', icon: FaDiscord },
 ]
 
 export default async function Page() {
