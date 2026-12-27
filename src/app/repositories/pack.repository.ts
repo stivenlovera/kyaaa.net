@@ -364,6 +364,21 @@ export const repositoryPack = {
         })
     },
 
+    /** Datos del pack para la plantilla del mensaje de Discord (/admin/discord). */
+    findDiscordTemplate: async (pack_id: number) => {
+        return await prisma.pack.findUnique({
+            where: { pack_id },
+            select: {
+                name: true,
+                code: true,
+                description: true,
+                pack_character: { select: { character: { select: { name: true } } } },
+                pack_serie: { select: { serie: { select: { name: true } } } },
+                pack_label: { select: { label: { select: { name: true } } } },
+            },
+        })
+    },
+
     findCodeById: async (pack_id: number): Promise<{ code: string } | null> => {
         return await prisma.pack.findUnique({ where: { pack_id }, select: { code: true } })
     },

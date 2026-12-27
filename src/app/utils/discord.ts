@@ -41,6 +41,35 @@ export function discordWebhookUrl(channel: string): string | null {
     return discordChannels().get(channel) ?? null;
 }
 
+interface IPackTemplateData {
+    name: string
+    code: string
+    description: string
+    pack_character: { character: { name: string } }[]
+    pack_serie: { serie: { name: string } }[]
+    pack_label: { label: { name: string } }[]
+}
+
+/**
+ * Mensaje por defecto al elegir un pack en /admin/discord: anuncia que entra a votación.
+ * Las líneas sin datos (sin personajes, series, descripción o etiquetas) se omiten.
+ */
+export function packVotingTemplate(pack: IPackTemplateData, urlBase: string): string {
+    const characters = pack.pack_character.map((c) => c.character.name).join(', ');
+    const series = pack.pack_serie.map((s) => s.serie.name).join(', ');
+    const labels = pack.pack_label.map((l) => l.label.name).join(', ');
+    const body = [
+        'Hola, de acuerdo a sus sugerencias entra a votación el pack de:',
+        `**${pack.name}**`,
+        pack.description.trim(),
+        series && `**Serie:** ${series}`,
+        characters && `**Personaje:** ${characters}`,
+        labels && `**Etiqueta:** ${labels}`,
+    ].filter((line) => line !== '').join('\n');
+    // Línea en blanco antes del enlace.
+    return `${body}\n\nParticipa de la votación en el siguiente link: ${urlBase}/pack/${pack.code}`;
+}
+
 export interface IDiscordEmbed {
     title?: string
     description?: string

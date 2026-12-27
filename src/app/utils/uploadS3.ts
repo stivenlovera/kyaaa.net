@@ -1,4 +1,4 @@
-import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from './s3-client';
 import logger, { jsonLog } from './logger';
 import { profileImageKey } from './profile-image';
@@ -73,4 +73,13 @@ export async function deleteStaticObject(key: string) {
         Key: cleanKey,
     }));
     logger.info(`Imagen eliminada: ${jsonLog({ httpStatusCode: result.$metadata.httpStatusCode, key: cleanKey })}`)
+}
+
+// Lee un objeto del bucket static (p. ej. un póster para adjuntarlo en Discord). `key` puede traer el ?v= de caché.
+export async function getStaticObject(key: string): Promise<{ data: Uint8Array, contentType: string | undefined }> {
+    const result = await getS3Client().send(new GetObjectCommand({
+        Bucket: process.env.AWS_BUCKET_STATIC,
+        Key: key.split('?')[0],
+    }));
+    return { data: await result.Body!.transformToByteArray(), contentType: result.ContentType };
 }
