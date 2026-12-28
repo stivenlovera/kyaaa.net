@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FaCheck, FaXmark } from 'react-icons/fa6'
 import { useToast } from '@/src/providers/toastProvider'
-import { IDiscordPackTemplate, IDiscordPoster } from '@/src/app/types/discord.types'
+import { DiscordMode, IDiscordPackTemplate, IDiscordPoster } from '@/src/app/types/discord.types'
 import { IPackOption } from '@/src/app/types/pack.types'
 import { IResponse } from '@/src/app/types/response'
 import API from '@/src/providers/api'
@@ -13,12 +13,15 @@ const MAX_CONTENT = 2000
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
 
 interface DiscordFormProps {
+    /** survey: packs en borrador al canal de surveys; publish: packs publicados a los demás canales. */
+    mode: DiscordMode
+    /** Canales permitidos en este modo (en sugerencias, solo el de surveys). */
     channels: string[]
     packs: IPackOption[]
     maxFileBytes: number
 }
 
-export const DiscordForm = ({ channels, packs, maxFileBytes }: DiscordFormProps) => {
+export const DiscordForm = ({ mode, channels, packs, maxFileBytes }: DiscordFormProps) => {
     const { showToast } = useToast()
     const [channel, setChannel] = useState(channels[0])
     const [packId, setPackId] = useState(0)
@@ -58,7 +61,7 @@ export const DiscordForm = ({ channels, packs, maxFileBytes }: DiscordFormProps)
         }
         setLoadingPack(true)
         try {
-            const { data } = await API.get<IResponse<IDiscordPackTemplate>>('/api/admin/discord/pack', { params: { pack_id } })
+            const { data } = await API.get<IResponse<IDiscordPackTemplate>>('/api/admin/discord/pack', { params: { mode, pack_id } })
             if (requestedPack.current !== pack_id || !data.success) return
             if (isUntouched) setContent(data.data.content)
             setTemplate(data.data.content)
@@ -120,18 +123,21 @@ export const DiscordForm = ({ channels, packs, maxFileBytes }: DiscordFormProps)
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
         setError(null)
+        if (packId === 0) {
+            setError('Elige un pack')
+            return
+        }
         if (content.trim() === '' && !withEmbed && totalImages === 0) {
             setError('Escribe un mensaje, añade la tarjeta del pack o elige imágenes')
             return
         }
         const formData = new FormData()
+        formData.append('mode', mode)
         formData.append('channel', channel)
+        formData.append('pack_id', String(packId))
         formData.append('content', content)
-        if (packId !== 0) {
-            formData.append('pack_id', String(packId))
-            if (withEmbed) formData.append('embed', '1')
-            selectedPosters.forEach((id) => formData.append('poster_ids', String(id)))
-        }
+        if (withEmbed) formData.append('embed', '1')
+        selectedPosters.forEach((id) => formData.append('poster_ids', String(id)))
         if (mentionEveryone) formData.append('mention_everyone', '1')
         files.forEach((f) => formData.append('files', f))
 
@@ -159,14 +165,16 @@ export const DiscordForm = ({ channels, packs, maxFileBytes }: DiscordFormProps)
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
                 <div>
                     <label htmlFor='channel' className='block text-xs font-medium mb-1'>Canal</label>
-                    <select id='channel' className='w-full' value={channel} onChange={(e) => setChannel(e.currentTarget.value)} disabled={isPending}>
+                    <select id='channel' className='w-full' value={channel} onChange={(e) => setChannel(e.currentTarget.value)} disabled={isPending || channels.length === 1}>
                         {channels.map((c) => <option key={c} value={c}>#{c}</option>)}
                     </select>
                 </div>
                 <div>
-                    <label htmlFor='pack_id' className='block text-xs font-medium mb-1'>Pack (opcional)</label>
-                    <select id='pack_id' className='w-full' value={packId} onChange={(e) => { void selectPack(Number(e.currentTarget.value)) }} disabled={isPending}>
-                        <option value={0}>Ninguno</option>
+                    <label htmlFor='pack_id' className='block text-xs font-medium mb-1'>
+                        {mode === 'survey' ? 'Pack en borrador' : 'Pack publicado'}
+                    </label>
+                    <select id='pack_id' className='w-full' value={packId} onChange={(e) => { void selectPack(Number(e.currentTarget.value)) }} disabled={isPending} required>
+                        <option value={0}>Elegir…</option>
                         {packs.map((p) => <option key={p.pack_id} value={p.pack_id}>{p.name} ({p.code})</option>)}
                     </select>
                 </div>
