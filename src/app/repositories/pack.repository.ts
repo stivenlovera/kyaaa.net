@@ -372,6 +372,7 @@ export const repositoryPack = {
                 name: true,
                 code: true,
                 description: true,
+                state_pack_id: true,
                 pack_character: { select: { character: { select: { name: true } } } },
                 pack_serie: { select: { serie: { select: { name: true } } } },
                 pack_label: { select: { label: { select: { name: true } } } },

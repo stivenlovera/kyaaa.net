@@ -4,6 +4,8 @@
 // Los canales salen de la variable de servidor DISCORD_WEBHOOKS, con el formato
 //   nombre=https://discord.com/api/webhooks/<id>/<token>;otro-nombre=https://...
 // El admin solo ve y envía el nombre; la URL se resuelve aquí.
+import { DiscordMode } from '../types/discord.types';
+import { STATE_PACK } from './page-access';
 
 /** Máximo de adjuntos por mensaje que admite Discord. */
 export const DISCORD_MAX_FILES = 10;
@@ -32,14 +34,42 @@ function discordChannels(): Map<string, string> {
     return channels;
 }
 
-/** Nombres de los canales configurados, para el formulario del admin. */
+/** Nombres de los canales configurados. */
 export function discordChannelNames(): string[] {
     return [...discordChannels().keys()];
+}
+
+/**
+ * Canal de las sugerencias (packs en votación). Por nombre exacto en DISCORD_SURVEYS_CHANNEL o, si no está
+ * definida, el primer canal cuyo nombre contiene "survey" (los nombres pueden llevar emojis, p. ej. `│📋│surveys`).
+ */
+export function discordSurveysChannel(): string | null {
+    const names = discordChannelNames();
+    const configured = process.env.DISCORD_SURVEYS_CHANNEL?.trim();
+    if (configured) {
+        return names.includes(configured) ? configured : null;
+    }
+    return names.find((n) => n.toLowerCase().includes('survey')) ?? null;
+}
+
+/** Canales en los que se puede publicar en cada modo: el de sugerencias solo en el suyo; el resto en los demás. */
+export function discordChannelsFor(mode: DiscordMode): string[] {
+    const surveys = discordSurveysChannel();
+    if (mode === 'survey') {
+        return surveys ? [surveys] : [];
+    }
+    return discordChannelNames().filter((n) => n !== surveys);
 }
 
 export function discordWebhookUrl(channel: string): string | null {
     return discordChannels().get(channel) ?? null;
 }
+
+/** Estado que debe tener el pack en cada modo: borrador (en votación) o publicado. */
+export const DISCORD_MODE_STATE: Record<DiscordMode, number> = {
+    survey: STATE_PACK.DRAFT,
+    publish: STATE_PACK.PUBLISHED,
+};
 
 interface IPackTemplateData {
     name: string
@@ -51,23 +81,28 @@ interface IPackTemplateData {
 }
 
 /**
- * Mensaje por defecto al elegir un pack en /admin/discord: anuncia que entra a votación.
- * Las líneas sin datos (sin personajes, series, descripción o etiquetas) se omiten.
+ * Mensaje por defecto al elegir un pack en /admin/discord, según el modo: anuncio de votación (borradores)
+ * o de pack publicado. Las líneas sin datos (descripción, series, personajes o etiquetas) se omiten.
  */
-export function packVotingTemplate(pack: IPackTemplateData, urlBase: string): string {
+export function packDiscordTemplate(mode: DiscordMode, pack: IPackTemplateData, urlBase: string): string {
     const characters = pack.pack_character.map((c) => c.character.name).join(', ');
     const series = pack.pack_serie.map((s) => s.serie.name).join(', ');
     const labels = pack.pack_label.map((l) => l.label.name).join(', ');
     const body = [
-        'Hola, de acuerdo a sus sugerencias entra a votación el pack de:',
+        mode === 'survey'
+            ? 'Hola, de acuerdo a sus sugerencias entra a votación el pack de:'
+            : '¡Nuevo pack disponible en kyaaa!',
         `**${pack.name}**`,
         pack.description.trim(),
         series && `**Serie:** ${series}`,
         characters && `**Personaje:** ${characters}`,
         labels && `**Etiqueta:** ${labels}`,
     ].filter((line) => line !== '').join('\n');
+    const url = `${urlBase}/pack/${pack.code}`;
     // Línea en blanco antes del enlace.
-    return `${body}\n\nParticipa de la votación en el siguiente link: ${urlBase}/pack/${pack.code}`;
+    return mode === 'survey'
+        ? `${body}\n\nParticipa de la votación en el siguiente link: ${url}`
+        : `${body}\n\nMíralo en el siguiente link: ${url}`;
 }
 
 export interface IDiscordEmbed {
